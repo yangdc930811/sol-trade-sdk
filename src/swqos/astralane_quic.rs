@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 /// ALPN protocol identifier for Astralane TPU.
 const ALPN_ASTRALANE_TPU: &[u8] = b"astralane-tpu";
@@ -236,7 +236,7 @@ impl AstralaneQuicClient {
             .context("Failed to write transaction data")?;
 
         send_stream.finish().context("Failed to finish stream")?;
-        info!("[astralane-quic] Transaction sent ({} bytes)", transaction_bytes.len());
+        debug!("[astralane-quic] Transaction sent ({} bytes)", transaction_bytes.len());
 
         Ok(())
     }

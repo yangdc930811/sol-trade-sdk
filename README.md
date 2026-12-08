@@ -39,9 +39,11 @@
     <a href="https://discord.gg/vuazbGkqQE">Discord</a>
 </p>
 
-Current Rust version: **11.0.1**. Read the [migration notes](RELEASE_NOTES.md) before upgrading; earlier changes are in the [changelog](CHANGELOG.md).
+Current Rust version: **12.0.0**. Read the [migration notes](RELEASE_NOTES.md) before upgrading; earlier changes are in the [changelog](CHANGELOG.md).
 
 Protocol fee rotation (November 21, 2026 announcement): this source revision uses the 8 new normal fee recipients shared by Pump.fun and Pump AMM. When building trades, known old recipients from events, caches, or normal-mode overrides are replaced locally; Mayhem and buyback recipients are unchanged. Old recipients expire November 25. No additional RPC calls are made.
+
+Pump.fun block0 fee: cached Global tax and creation-slot exemption are supported for automatic V1/V2/V3 quotes. The currently announced rate is zero; refresh live state before quoting. See [configuration and multi-hop limitations](docs/TRADING_PARAMETERS.md#pumpfun-block0-fee).
 
 ## Contents
 
@@ -62,16 +64,16 @@ Repositories are versioned independently; follow each SDK’s installation guide
 
 | Language | Repository | Purpose | Version |
 |----------|------------|-------------|---------|
-| Rust | [sol-parser-sdk](https://github.com/0xfnzero/sol-parser-sdk) | DEX transaction and account event parsing | `v0.11.0` |
+| Rust | [sol-parser-sdk](https://github.com/0xfnzero/sol-parser-sdk) | DEX transaction and account event parsing | `v0.12.0` |
 | Node.js | [sol-parser-sdk-nodejs](https://github.com/0xfnzero/sol-parser-sdk-nodejs) | DEX transaction and account event parsing | `v0.11.0` |
 | Python | [sol-parser-sdk-python](https://github.com/0xfnzero/sol-parser-sdk-python) | DEX transaction and account event parsing | `v0.11.0` |
 | Go | [sol-parser-sdk-golang](https://github.com/0xfnzero/sol-parser-sdk-golang) | DEX transaction and account event parsing | `v0.11.0` |
-| Rust | [sol-trade-sdk](https://github.com/0xfnzero/sol-trade-sdk) | Transaction building, signing and multi-channel submission | `v11.0.1` |
+| Rust | [sol-trade-sdk](https://github.com/0xfnzero/sol-trade-sdk) | Transaction building, signing and multi-channel submission | `v12.0.0` |
 | Node.js | [sol-trade-sdk-nodejs](https://github.com/0xfnzero/sol-trade-sdk-nodejs) | Transaction building, signing and multi-channel submission | `v11.0.1` |
 | Python | [sol-trade-sdk-python](https://github.com/0xfnzero/sol-trade-sdk-python) | Transaction building, signing and multi-channel submission | `v11.0.1` |
 | Go | [sol-trade-sdk-golang](https://github.com/0xfnzero/sol-trade-sdk-golang) | Transaction building, signing and multi-channel submission | `v11.0.1` |
 | Rust | [sol-shred-sdk](https://github.com/0xfnzero/sol-shred-sdk) | Raw shred decoding and ShredStream instruction events | `v7.0.0` |
-| Rust | [solana-streamer](https://github.com/0xfnzero/solana-streamer) | gRPC / ShredStream subscriptions and event streaming | `v6.0.0` |
+| Rust | [solana-streamer](https://github.com/0xfnzero/solana-streamer) | gRPC / ShredStream subscriptions and event streaming | `v7.0.0` |
 | Rust | [sol-trade-router-sdk](https://github.com/0xfnzero/sol-trade-router-sdk) | On-chain multi-hop router and client SDK | `v0.5.0` |
 
 <a id="installation"></a>
@@ -82,13 +84,13 @@ Add the dependency to `Cargo.toml`:
 
 ```toml
 [dependencies]
-sol-trade-sdk = "11.0.1"
+sol-trade-sdk = "12.0.0"
 ```
 
 Enable the optional `parser-adapter` feature to connect parsed events to cached quote preparation:
 
 ```toml
-sol-trade-sdk = { version = "11.0.1", features = ["parser-adapter"] }
+sol-trade-sdk = { version = "12.0.0", features = ["parser-adapter"] }
 ```
 
 To run the repository examples:
@@ -112,7 +114,7 @@ This example replays saved transactions offline; it needs no private key and bro
 5. **Raydium CPMM Trading**: Support for Raydium constant-product pools
 6. **Raydium AMM V4 Trading**: Support for Raydium AMM V4 (Automated Market Maker) trading operations
 7. **Meteora DAMM V2 Trading**: Support for Meteora DAMM V2 (Dynamic AMM) trading operations
-8. **Multiple MEV Protection**: Support for Jito, Nextblock, ZeroSlot, Temporal, Bloxroute, FlashBlock, BlockRazor, Astralane, Glaive, LunarLander and other services
+8. **Multiple MEV Protection**: Support for Jito, ZeroSlot, Temporal, Bloxroute, FlashBlock, BlockRazor, Astralane, Glaive and other services
 9. **Concurrent Trading**: Submit through every configured SWQoS provider plus the default RPC lane; the first accepted result can return early while slower routes continue submitting
 10. **Unified Trading Interface**: Use unified trading protocol enums for trading operations
 11. **Middleware System**: Support for custom instruction middleware to modify, add, or remove instructions before transaction execution
@@ -210,10 +212,6 @@ let swqos_configs: Vec<SwqosConfig> = vec![
     // None mode = persistent QUIC first, Binary HTTP fallback
     SwqosConfig::Astralane("your_astralane_api_key".to_string(), SwqosRegion::Frankfurt, None, None, None),
     SwqosConfig::SpeedLanding("your api_token".to_string(), SwqosRegion::Frankfurt, None),
-    // Lunar Lander: 4th param None = QUIC (default); Some(SwqosTransport::Http) = binary HTTP
-    SwqosConfig::LunarLander("your_hellomoon_api_key".to_string(), SwqosRegion::Frankfurt, None, None, None),
-    SwqosConfig::LunarLander(
-        "your_hellomoon_api_key".to_string(),
         SwqosRegion::Frankfurt,
         None,
         Some(SwqosTransport::Http),
@@ -688,7 +686,6 @@ You can apply for a key through the official website: [Community Website](https:
 - **Astralane**: Blockchain network acceleration (Binary/Plain HTTP and QUIC)
 - **Glaive**: Persistent QUIC and binary HTTP transaction delivery (minimum tip: 0.0001 SOL)
 - **SpeedLanding**: High-speed transaction execution with API key authentication
-- **LunarLander**: HelloMoon transaction landing service (minimum tip: 0.001 SOL)
 
 <a id="documentation"></a>
 

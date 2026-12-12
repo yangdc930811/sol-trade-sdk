@@ -13,6 +13,7 @@ pub(crate) mod pumpfun_ix_data;
 #[cfg(test)]
 mod pumpfun_mainnet;
 pub mod pumpswap;
+pub mod pumpswap_custom;
 pub(crate) mod pumpswap_ix_data;
 #[cfg(test)]
 mod pumpswap_mainnet;

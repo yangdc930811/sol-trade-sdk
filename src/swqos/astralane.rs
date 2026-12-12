@@ -264,16 +264,25 @@ impl AstralaneClient {
     ) -> Result<()> {
         let start_time = Instant::now();
         let signature = transaction.get_signature();
-        let body_bytes = wincode_serialize(transaction)
-            .map_err(|e| anyhow::anyhow!("Astralane binary serialize failed: {}", e))?;
+        let body_bytes = match wincode_serialize(transaction) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                // 与 FlashBlock / jito 一致：提交失败必打一行，避免静默丢弃。
+                crate::common::sdk_log::log_swqos_submission_failed(
+                    "Astralane",
+                    trade_type,
+                    start_time.elapsed(),
+                    format!("Astralane binary serialize failed: {e}"),
+                );
+                return Err(anyhow::anyhow!("Astralane binary serialize failed: {e}"));
+            }
+        };
 
-        match &self.backend {
+        let submit_result = match &self.backend {
             AstralaneBackend::Http { endpoint, auth_token, mev_http, http_client, .. } => {
-                Self::submit_http(http_client, endpoint, auth_token, *mev_http, body_bytes).await?;
+                Self::submit_http(http_client, endpoint, auth_token, *mev_http, body_bytes).await
             }
-            AstralaneBackend::Quic(quic) => {
-                quic.send_transaction(&body_bytes).await?;
-            }
+            AstralaneBackend::Quic(quic) => quic.send_transaction(&body_bytes).await,
             AstralaneBackend::QuicWithHttpFallback {
                 quic,
                 endpoint,
@@ -282,23 +291,40 @@ impl AstralaneClient {
                 http_client,
                 ..
             } => {
-                if let Err(error) = quic.send_transaction(&body_bytes).await {
-                    if !Self::should_fallback_quic(&error) {
-                        return Err(error);
+                match quic.send_transaction(&body_bytes).await {
+                    Ok(()) => Ok(()),
+                    Err(error) => {
+                        if !Self::should_fallback_quic(&error) {
+                            Err(error)
+                        } else {
+                            tracing::warn!(target: "sol_trade_sdk", "Astralane QUIC submit failed; using Binary HTTP fallback: {error}");
+                            Self::submit_http(http_client, endpoint, auth_token, *mev_http, body_bytes)
+                                .await
+                        }
                     }
-                    tracing::warn!(target: "sol_trade_sdk", "Astralane QUIC submit failed; using Binary HTTP fallback: {error}");
-                    Self::submit_http(http_client, endpoint, auth_token, *mev_http, body_bytes)
-                        .await?;
                 }
             }
-        }
+        };
 
-        if crate::common::sdk_log::sdk_log_enabled() {
-            crate::common::sdk_log::log_swqos_submitted(
-                "Astralane",
-                trade_type,
-                start_time.elapsed(),
-            );
+        match submit_result {
+            Ok(()) => {
+                // 与 FlashBlock（flashblock.rs:100）/ jito（jito.rs:108）一致：每次提交都无条件
+                // 打印提交行，不受 sdk_log_enabled() 门控。
+                crate::common::sdk_log::log_swqos_submitted(
+                    "Astralane",
+                    trade_type,
+                    start_time.elapsed(),
+                );
+            }
+            Err(error) => {
+                crate::common::sdk_log::log_swqos_submission_failed(
+                    "Astralane",
+                    trade_type,
+                    start_time.elapsed(),
+                    &error,
+                );
+                return Err(error);
+            }
         }
 
         let start_time = Instant::now();

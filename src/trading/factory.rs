@@ -3,7 +3,8 @@ use std::sync::Arc;
 use crate::instruction::{
     bonk::BonkInstructionBuilder, meteora_damm_v2::MeteoraDammV2InstructionBuilder,
     meteora_dlmm::MeteoraDlmmInstructionBuilder, pumpfun::PumpFunInstructionBuilder,
-    pumpswap::PumpSwapInstructionBuilder, raydium_amm_v4::RaydiumAmmV4InstructionBuilder,
+    pumpswap_custom::PumpSwapInstructionCustomBuilder,
+    raydium_amm_v4::RaydiumAmmV4InstructionBuilder,
     raydium_clmm::RaydiumClmmInstructionBuilder, raydium_cpmm::RaydiumCpmmInstructionBuilder,
     whirlpool::WhirlpoolInstructionBuilder,
 };
@@ -61,7 +62,7 @@ impl TradeFactory {
     fn pumpswap_executor() -> Arc<dyn TradeExecutor> {
         static INSTANCE: std::sync::LazyLock<Arc<dyn TradeExecutor>> =
             std::sync::LazyLock::new(|| {
-                let instruction_builder = Arc::new(PumpSwapInstructionBuilder);
+                let instruction_builder = Arc::new(PumpSwapInstructionCustomBuilder);
                 Arc::new(GenericTradeExecutor::new(instruction_builder, "PumpSwap"))
             });
         INSTANCE.clone()

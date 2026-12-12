@@ -68,6 +68,12 @@ pub struct PumpSwapParams {
     pub protocol_fee_recipient_override: Option<Pubkey>,
     /// Optional fixed buyback / protocol-extra fee recipient (trailing remaining account).
     pub protocol_extra_fee_recipient_override: Option<Pubkey>,
+    /// 发 buy_exact_quote_in_v2 / sell_v2 前是否需要先插一条 init_user_volume_accumulator。
+    ///
+    /// v2 的 user_volume_accumulator 是 anchor accountsStrict 的必需账户，账户不存在时
+    /// 链上直接 AccountTypeNotSupported(6027)。是否初始化由调用方检测后显式传入：
+    /// true 表示本次交易要在 v2 指令前先建 UVA（默认为 false，即假定已存在）。
+    pub init_uva: bool,
 }
 
 impl PumpSwapParams {
@@ -177,6 +183,7 @@ impl PumpSwapParams {
             ),
             protocol_fee_recipient_override: None,
             protocol_extra_fee_recipient_override: None,
+            init_uva: false,
         }
     }
 
@@ -193,6 +200,14 @@ impl PumpSwapParams {
     ) -> Self {
         self.protocol_fee_recipient_override = Some(protocol_fee_recipient);
         self.protocol_extra_fee_recipient_override = Some(protocol_extra_fee_recipient);
+        self
+    }
+
+    /// 指定本次交易是否需要在 v2 指令前插入 init_user_volume_accumulator。
+    ///
+    /// 只在调用方确认 UVA 不存在时传 true：程序会先建账户再做 swap（同一笔交易内完成）。
+    pub fn with_init_uva(mut self, init_uva: bool) -> Self {
+        self.init_uva = init_uva;
         self
     }
 
@@ -538,6 +553,7 @@ impl PumpSwapParams {
             ),
             protocol_fee_recipient_override,
             protocol_extra_fee_recipient_override,
+            init_uva: false,
         })
     }
 }
